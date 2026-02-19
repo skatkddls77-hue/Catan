@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="카탄마스터">
+    
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><defs><radialGradient id=%22sun%22 cx=%2250%25%22 cy=%2250%25%22 r=%2250%25%22><stop offset=%220%25%22 style=%22stop-color:%23fff9a6%22/><stop offset=%2270%25%22 style=%22stop-color:%23ffcc33%22/><stop offset=%22100%25%22 style=%22stop-color:%23e0455f%22/></radialGradient></defs><rect width=%22100%22 height=%22100%22 fill=%22url(%23sun)%22 rx=%2220%22/><path d=%22M20 85 L25 70 L35 75 L45 55 L55 65 L65 40 L75 68 L85 65 L80 85 Z%22 fill=%22%231a1a2e%22/><path d=%22M65 40 L62 48 L68 48 Z%22 fill=%22%231a1a2e%22/><rect x=%2264.5%22 y=%2232%22 width=%221%22 height=%228%22 fill=%22%23000%22/><path d=%22M65.5 32 L70 34 L65.5 36 Z%22 fill=%22%23b33a3a%22/></svg>">
+    
+    <title>카탄 마스터 v5.5</title>
+
+    <style>
+        :root { 
+            --bg: #0d0d15; --card: #1a1a2e; --text: #e0455f; --knight-clr: #4db8ff; 
+            --p-white: #e8e8e8; --p-orange: #d9822b; --p-blue: #4a7ab5; --p-red: #b33a3a; 
+        }
+
+        body { 
+            font-family: 'Pretendard', -apple-system, sans-serif; background: var(--bg); color: #fff; 
+            margin: 0; padding: 10px; -webkit-user-select: none; overflow: hidden;
+            height: 100vh; width: 100vw; box-sizing: border-box; font-size: 14px;
+        }
+
+        #fs-btn {
+            position: fixed; top: 10px; left: 10px; z-index: 9999;
+            background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.3);
+            color: #ccc; padding: 6px 10px; border-radius: 8px; font-size: 11px;
+        }
+
+        .container { max-width: 100%; margin: auto; display: flex; flex-direction: column; height: 100%; }
+        
+        /* 모드 선택 */
+        #mode-selection { text-align: center; padding-top: 15vh; }
+        .mode-btn { background: var(--card); border: 2px solid var(--text); color: white; padding: 20px; width: 45%; margin: 5px; border-radius: 15px; font-size: 1.1rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(224, 69, 95, 0.3); }
+
+        #main-game { display: none; flex-direction: column; height: 100%; gap: 8px; }
+
+        /* 야만인 섹션 */
+        .barbarian-card { 
+            background: var(--card); padding: 5px 20px; border-radius: 12px; border: 2px solid var(--text); 
+            display: flex; align-items: center; justify-content: space-between; height: 65px;
+            width: 100%; box-sizing: border-box; margin-bottom: 5px; position: relative;
+        }
+
+        #particle-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; border-radius: 12px; }
+        .ember { position: absolute; background: #ff4d4d; width: 4px; height: 4px; border-radius: 50%; pointer-events: none; animation: fly 1s ease-out forwards; }
+        @keyframes fly { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-30px) translateX(20px) scale(0); opacity: 0; } }
+
+        .power-board { display: flex; gap: 15px; background: rgba(0,0,0,0.4); padding: 5px 15px; border-radius: 10px; height: 80%; align-items: center; font-size: 1.1rem; }
+        .ship-track { position: relative; flex-grow: 1; display: flex; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 0 40px; border-radius: 50px; margin: 0 15px; align-items: center; height: 80%; }
+        #barbarian-ship-icon { position: absolute; left: 25px; transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); z-index: 10; filter: drop-shadow(0 0 10px #fff); }
+        .step { opacity: 0.15; font-size: 1.2rem; }
+        .step.dest { opacity: 1; filter: drop-shadow(0 0 10px #f1c40f); font-size: 1.8rem; }
+
+        @keyframes ui-shake { 0% { transform: translate(1px, 1px); } 50% { transform: translate(-1px, -1px); } 100% { transform: translate(1px, -1px); } }
+
+        /* 플레이어 카드 */
+        #playersContainer { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; flex-grow: 1; }
+        .player-card { border-radius: 18px; padding: 12px; position: relative; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid rgba(255,255,255,0.05); }
+        .total-score { position: absolute; top: 10px; right: 15px; font-size: 3.5rem; font-weight: 900; opacity: 0.85; }
+        
+        .card-white { background-color: var(--p-white); color: #222; }
+        .card-orange { background-color: var(--p-orange); color: #fff; }
+        .card-blue { background-color: var(--p-blue); color: #fff; }
+        .card-red { background-color: var(--p-red); color: #fff; }
+
+        .name-input { background: rgba(0,0,0,0.08); border: none; color: inherit; font-size: 1.1rem; font-weight: bold; padding: 5px; border-radius: 8px; width: 50%; }
+        .score-controls-wrapper { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; flex-grow: 1; margin: 8px 0; }
+        .control-item { background: rgba(0,0,0,0.1); border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 4px; }
+        .control-label { font-size: 0.8rem; font-weight: bold; }
+        .btn-group { display: flex; align-items: center; gap: 8px; }
+        .btn-s { width: 38px; height: 38px; border: none; font-weight: bold; background: rgba(255,255,255,0.25); color: inherit; border-radius: 10px; font-size: 1.4rem; cursor: pointer; }
+        .val-display { font-size: 1.6rem; font-weight: 900; min-width: 25px; text-align: center; }
+
+        .card-footer { display: flex; flex-direction: column; gap: 6px; }
+        .knight-badge-row { display: flex; gap: 8px; height: 50px; }
+        .knight-box { flex: 1.4; background: rgba(0,0,0,0.12); border: 1.5px solid rgba(255,255,255,0.15); border-radius: 12px; display: flex; align-items: center; justify-content: space-around; padding: 0 5px; }
+        .badge-btn { flex: 1; font-size: 0.7rem; font-weight: bold; border-radius: 12px; background: rgba(0,0,0,0.15); color: inherit; border: 1px solid rgba(255,255,255,0.1); opacity: 0.5; cursor: pointer; line-height: 1.2; }
+        .active-army { background-color: #2c3e50 !important; opacity: 1 !important; border-color: #f1c40f !important; }
+        .active-road { background-color: #4e342e !important; opacity: 1 !important; border-color: #f1c40f !important; }
+
+        #custom-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 10000; align-items: center; justify-content: center; }
+        .modal-content { background: var(--card); border: 2px solid var(--text); padding: 30px; border-radius: 20px; width: 80%; text-align: center; }
+        .modal-btn { background: var(--text); color: white; border: none; padding: 12px 30px; border-radius: 10px; font-weight: bold; font-size: 1.1rem; margin: 8px; }
+    </style>
+</head>
+<body>
+
+<button id="fs-btn" onclick="toggleFullScreen()">📱 전체화면</button>
+
+<div id="custom-modal">
+    <div class="modal-content">
+        <div id="modal-text" style="font-size: 1.2rem; margin-bottom: 25px; white-space: pre-wrap;"></div>
+        <div id="modal-btns"></div>
+    </div>
+</div>
+
+<div class="container">
+    <div id="mode-selection">
+        <h1 style="font-size: 3rem; color: var(--text); margin: 0;">CATAN MASTER</h1>
+        <p style="color: #666; margin-bottom: 25px;">v5.5 Single App Edition</p>
+        <button class="mode-btn" onclick="startGame('basic')">⛵ 오리지널</button>
+        <button class="mode-btn" onclick="startGame('knights')">⚔️ 기사와 도시</button>
+    </div>
+
+    <div id="main-game">
+        <div id="barbarian-section" style="display: none;">
+            <div class="barbarian-card" id="barbarian-card-ui">
+                <div id="particle-container"></div>
+                <div class="power-board">
+                    <div>🏴 <span id="barb-power" style="font-weight:900; color:var(--text);">0</span></div>
+                    <div style="font-size:0.8rem; opacity:0.4;">VS</div>
+                    <div>⚔️ <span id="total-knight-power" style="font-weight:900; color:var(--knight-clr);">0</span></div>
+                </div>
+                <div class="ship-track">
+                    <div id="barbarian-ship-icon">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="white"><path d="M4 18c0 0 2 3 8 3s8-3 8-3H4zM11 17V4L5 15h6zM13 17V7l6 8h-6z"/></svg>
+                    </div>
+                    <span class="step">•</span><span class="step">•</span><span class="step">•</span>
+                    <span class="step">•</span><span class="step">•</span><span class="step">•</span>
+                    <span class="step">•</span><span class="step dest">🏰</span>
+                </div>
+                <button class="btn-s" style="background:var(--text); color:white; font-size:0.8rem; width:55px;" onclick="moveShip()">전진</button>
+            </div>
+        </div>
+        <div id="playersContainer"></div>
+    </div>
+</div>
+
+<script>
+    // 서비스 워커 등록 (PWA 핵심: 앱 설치 유도)
+    if ('serviceWorker' in navigator) {
+        const sw = 'data:text/javascript;base64,' + btoa('self.addEventListener("fetch", (e) => e.respondWith(fetch(e.request)));');
+        navigator.serviceWorker.register(sw);
+    }
+
+    let shipPos = 0, currentGameMode = 'basic';
+    const playersData = {};
+    const colors = [{n:'흰색',c:'card-white'},{n:'주황색',c:'card-orange'},{n:'파란색',c:'card-blue'},{n:'빨간색',c:'card-red'}];
+
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(e => console.log(e));
+            document.getElementById('fs-btn').style.display = "none"; 
+        }
+    }
+
+    function showModal(text, callback, isConfirm = false) {
+        const modal = document.getElementById('custom-modal');
+        const textDiv = document.getElementById('modal-text');
+        const btnDiv = document.getElementById('modal-btns');
+        textDiv.innerText = text; btnDiv.innerHTML = "";
+        const okBtn = document.createElement('button');
+        okBtn.className = "modal-btn"; okBtn.innerText = isConfirm ? "예" : "확인";
+        okBtn.onclick = () => { modal.style.display = "none"; if(callback) callback(true); };
+        btnDiv.appendChild(okBtn);
+        if (isConfirm) {
+            const noBtn = document.createElement('button');
+            noBtn.className = "modal-btn"; noBtn.style.background = "#555"; noBtn.innerText = "아니오";
+            noBtn.onclick = () => { modal.style.display = "none"; if(callback) callback(false); };
+            btnDiv.appendChild(noBtn);
+        }
+        modal.style.display = "flex";
+    }
+
+    function startGame(mode) {
+        currentGameMode = mode;
+        document.getElementById('mode-selection').style.display = 'none';
+        document.getElementById('main-game').style.display = 'flex';
+        if (mode === 'knights') document.getElementById('barbarian-section').style.display = 'flex';
+        initPlayers();
+        if (mode === 'knights') setTimeout(resetShip, 150);
+    }
+
+    function initPlayers() {
+        const container = document.getElementById('playersContainer');
+        const sV = (currentGameMode === 'knights') ? 1 : 2;
+        const sC = (currentGameMode === 'knights') ? 1 : 0;
+        container.innerHTML = "";
+        colors.forEach((color, idx) => {
+            const id = `p${idx}`;
+            playersData[id] = { v:sV, c:sC, mc:0, e:0, knight:0, army:false, road:false, name:color.n };
+            const card = document.createElement('div');
+            card.className = `player-card ${color.c}`;
+            card.innerHTML = `
+                <input type="text" class="name-input" value="${playersData[id].name}" onchange="playersData['${id}'].name=this.value">
+                <span class="total-score" id="${id}-total">${(sV*1)+(sC*2)}</span>
+                <div class="score-controls-wrapper">
+                    ${createControl(id, 'v', '🏠 마을', sV)}
+                    ${createControl(id, 'c', '🏘️ 도시', sC)}
+                    ${createControl(id, 'mc', '🏰 수도', 0)}
+                    ${createControl(id, 'e', '🎖️ 승점', 0)}
+                </div>
+                <div class="card-footer">
+                    <div class="knight-badge-row">
+                        ${currentGameMode==='knights' ? 
+                        `<div class="knight-box">
+                            <span style="font-size:1.1rem">⚔️</span>
+                            <button class="btn-s" onclick="update('${id}','knight',-1)">-</button>
+                            <span id="${id}-knight" class="val-display">0</span>
+                            <button class="btn-s" onclick="update('${id}','knight',1)">+</button>
+                        </div>` : 
+                        `<button id="${id}-army-btn" class="badge-btn" onclick="toggleBadge('${id}','army')">🛡️<br>최강기사단</button>`}
+                        <button id="${id}-road-btn" class="badge-btn" onclick="toggleBadge('${id}','road')">🛤️<br>최장교역로</button>
+                    </div>
+                </div>`;
+            container.appendChild(card);
+            if(currentGameMode === 'basic') { card.querySelector(`#${id}-mc`).parentElement.style.opacity = '0.2'; }
+        });
+        updateGlobalPower();
+    }
+
+    function createControl(pId, type, label, startVal) {
+        return `<div class="control-item"><div class="control-label">${label}</div><div class="btn-group"><button class="btn-s" onclick="update('${pId}','${type}',-1)">-</button><span id="${pId}-${type}" class="val-display">${startVal}</span><button class="btn-s" onclick="update('${pId}','${type}',1)">+</button></div></div>`;
+    }
+
+    function update(pId, type, val) {
+        let d = playersData[pId];
+        if (type==='mc' && val===1 && d.c <= 0) return;
+        if (type==='mc' && val===1) { d.c--; document.getElementById(`${pId}-c`).innerText = d.c; }
+        if (type==='mc' && val===-1 && d.mc > 0) { d.c++; document.getElementById(`${pId}-c`).innerText = d.c; }
+        if (d[type] + val < 0) return;
+        d[type] += val;
+        document.getElementById(`${pId}-${type}`).innerText = d[type];
+        calculateScore(pId);
+        updateGlobalPower();
+    }
+
+    function calculateScore(pId) {
+        const d = playersData[pId];
+        const total = (d.v*1) + (d.c*2) + (d.mc*4) + (d.e*1) + (d.army?2:0) + (d.road?2:0);
+        document.getElementById(`${pId}-total`).innerText = total;
+        if (total >= (currentGameMode === 'knights' ? 13 : 10)) {
+            setTimeout(() => showModal(`🎉 축하합니다!\n[${d.name}] 승리!`, (res) => { if(res) location.reload(); }), 100);
+        }
+    }
+
+    function toggleBadge(pId, type) {
+        for (let id in playersData) {
+            if (id !== pId) {
+                playersData[id][type] = false;
+                const btn = document.getElementById(`${id}-${type}-btn`);
+                if(btn) btn.classList.remove(type==='army'?'active-army':'active-road');
+            }
+        }
+        playersData[pId][type] = !playersData[pId][type];
+        document.getElementById(`${pId}-${type}-btn`).classList.toggle(type==='army'?'active-army':'active-road');
+        for (let id in playersData) calculateScore(id);
+    }
+
+    function updateGlobalPower() {
+        if (currentGameMode !== 'knights') return;
+        let b=0, k=0;
+        for(let id in playersData) { b+=(playersData[id].c+playersData[id].mc); k+=playersData[id].knight; }
+        document.getElementById('barb-power').innerText=b;
+        document.getElementById('total-knight-power').innerText=k;
+    }
+
+    function moveShip() {
+        const steps = document.querySelectorAll('.step');
+        const ship = document.getElementById('barbarian-ship-icon');
+        const uiCard = document.getElementById('barbarian-card-ui');
+        if (shipPos < steps.length - 1) {
+            shipPos++;
+            const target = steps[shipPos];
+            ship.style.left = `${target.offsetLeft - (ship.offsetWidth / 2) + (target.offsetWidth / 2)}px`;
+            ship.style.transform = `scale(${1 + (shipPos * 0.22)})`;
+            if (shipPos >= 4) uiCard.style.animation = `ui-shake 0.1s infinite`;
+            if (shipPos === 7) setTimeout(judgeRaid, 1000);
+        }
+    }
+
+    function resetShip() {
+        shipPos = 0;
+        const steps = document.querySelectorAll('.step');
+        const ship = document.getElementById('barbarian-ship-icon');
+        const uiCard = document.getElementById('barbarian-card-ui');
+        ship.style.left = `${steps[0].offsetLeft - (ship.offsetWidth / 2) + (steps[0].offsetWidth / 2)}px`;
+        ship.style.transform = "scale(1.0)";
+        uiCard.style.animation = "none";
+    }
+
+    function judgeRaid() {
+        let bPow = parseInt(document.getElementById('barb-power').innerText);
+        let kPow = parseInt(document.getElementById('total-knight-power').innerText);
+        let pArray = Object.keys(playersData).map(id => ({ id, ...playersData[id] }));
+        let msg = (kPow >= bPow) ? "🛡️ 방어 성공!" : "🔥 방어 실패!";
+        showModal(msg, () => {
+            showModal("⚔️ 기사를 모두 해제할까요?", (res) => {
+                if(res) { for(let id in playersData) { playersData[id].knight=0; document.getElementById(`${id}-knight`).innerText=0; } updateGlobalPower(); }
+                resetShip();
+            }, true);
+        });
+    }
+</script>
+</body>
+</html>
